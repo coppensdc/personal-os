@@ -39,10 +39,10 @@ function itemAgeDays(item) {
 }
 
 // Open for weeks or pushed repeatedly — needs a real decision (do, schedule, drop),
-// not another push. Items already planned this week or currently pushed don't count.
+// not another push. Items with a day still ahead (planned = decided) or currently
+// pushed don't count — including a plan for today/tomorrow on a weekend, which
+// falls before the plan week.
 function isLingering(item) {
-  if (isPushed(item) || isBehind(item)) return false;
-  const start = planWeekStartISO();
-  if (item.plannedFor && item.plannedFor >= start && item.plannedFor <= addDaysISO(start, 6)) return false;
+  if (isPushed(item) || isBehind(item) || item.plannedFor) return false;
   return itemAgeDays(item) >= LINGER_DAYS || (item.deferCount || 0) >= LINGER_PUSHES;
 }

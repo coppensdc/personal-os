@@ -88,7 +88,7 @@ function bringBack(blockId, section, id) {
 function pushUnplanned(blockId) {
   const block = todos.blocks.find(b => b.id === blockId);
   if (!block) return;
-  listOf(block, 'today').filter(i => inBlockList(i) && !plannedThisWeek(i)).forEach(pushItemToNextWeek);
+  listOf(block, 'today').filter(i => inBlockList(i) && !hasUpcomingPlan(i)).forEach(pushItemToNextWeek);
   persist();
   render();
 }
@@ -109,9 +109,11 @@ function finishReview() {
 }
 
 /* ── Buckets ── */
-function plannedThisWeek(item) {
-  const days = weekDays();
-  return !!item.plannedFor && item.plannedFor >= days[0] && item.plannedFor <= days[6];
+// Has a day still ahead (today or later) — not just one inside the strip. From
+// Saturday the strip is next week, so a plan for today/tomorrow sits outside it
+// but is still a plan, and "Push the rest" must not wipe it.
+function hasUpcomingPlan(item) {
+  return !!item.plannedFor && !isBehind(item);
 }
 
 // Today items that belong in their block's own section (not slipped/lingering/pushed).
@@ -135,7 +137,7 @@ function renderMeta(entry, { showBlock, days }) {
   const parts = [];
   if (showBlock) parts.push(`<span>${escapeHtml(block.name)}${section === 'followups' && showBlock !== 'plain' ? ' · Follow-up' : ''}</span>`);
   if (isBehind(item)) parts.push(`<span class="hot">Planned ${weekdayShort(item.plannedFor)} ${formatShortDate(item.plannedFor)}</span>`);
-  else if (item.plannedFor && !days.includes(item.plannedFor)) parts.push(`<span>Planned ${formatShortDate(item.plannedFor)}</span>`);
+  else if (item.plannedFor && !days.includes(item.plannedFor)) parts.push(`<span>Planned ${item.plannedFor === todayISO() ? 'today' : item.plannedFor === addDaysISO(todayISO(), 1) ? 'tomorrow' : formatShortDate(item.plannedFor)}</span>`);
   if (section === 'today') {
     const age = itemAgeDays(item);
     if (age >= 7) parts.push(`<span class="${age >= LINGER_DAYS ? 'hot' : ''}">Open ${age}d</span>`);
@@ -153,7 +155,7 @@ function renderMeta(entry, { showBlock, days }) {
 function renderRow(entry, opts) {
   const { block, section, item } = entry;
   const args = `'${block.id}','${section}','${item.id}'`;
-  const planned = item.plannedFor && opts.days.includes(item.plannedFor);
+  const planned = hasUpcomingPlan(item);
   const actions = opts.pushed
     ? `<button class="review-link" onclick="bringBack(${args})">Bring back</button>`
     : `${renderDayPicker(block.id, section, item, opts.days)}
@@ -226,7 +228,7 @@ function render() {
   const followups = all.filter(e => e.section === 'followups' && !isBehind(e.item) && !isPushed(e.item))
     .sort((a, b) => (a.item.waitingSince || '9999').localeCompare(b.item.waitingSince || '9999'));
   const blockEntries = all.filter(e => e.section === 'today' && inBlockList(e.item));
-  const unplanned = blockEntries.filter(e => !plannedThisWeek(e.item)).length;
+  const unplanned = blockEntries.filter(e => !hasUpcomingPlan(e.item)).length;
 
   app.innerHTML = `
     <header class="header">
@@ -253,7 +255,7 @@ function render() {
 
     ${todos.blocks.map(block => {
       const entries = blockEntries.filter(e => e.block === block);
-      const open = entries.filter(e => !plannedThisWeek(e.item)).length;
+      const open = entries.filter(e => !hasUpcomingPlan(e.item)).length;
       return renderSection(escapeHtml(block.name),
         entries.length ? (open ? `${open} without a day` : 'Every item has a day') : '',
         entries, { days, showBlock: false }, 'Nothing to plan',
