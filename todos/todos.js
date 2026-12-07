@@ -370,10 +370,7 @@ function toggleDone(colKey) {
 }
 
 function deleteDoneItem(colKey, id) {
-  const block = getBlock(colKey);
-  block.done = block.done.filter(i => i.id !== id);
-  persist();
-  render();
+  deleteItem(colKey, 'done', id);
 }
 
 function formatDoneDate(iso) {
@@ -456,11 +453,47 @@ function moveItem(colKey, fromSection, id, toSection) {
   render();
 }
 
+// Deleting has no confirm (it's one tap from the item menu), so it offers Undo instead:
+// the item goes back to the same place in the same list, notes and sub-tasks intact.
 function deleteItem(colKey, section, id) {
   const block = getBlock(colKey);
-  block[section] = block[section].filter(i => i.id !== id);
+  const index = block[section].findIndex(i => i.id === id);
+  if (index === -1) return;
+  const [item] = block[section].splice(index, 1);
   persist();
   render();
+  showUndoToast('To-do deleted', () => restoreItem(colKey, section, index, item));
+}
+
+function restoreItem(colKey, section, index, item) {
+  const block = getBlock(colKey);
+  // The block may have been deleted, or live sync may already have the item back.
+  if (!block || state.blocks.some(b => ['today', 'followups', 'done'].some(s => b[s].some(i => i.id === item.id)))) return;
+  block[section].splice(Math.min(index, block[section].length), 0, item);
+  if (section === 'followups') block.followupsOpen = true;
+  if (section === 'done') block.doneOpen = true;
+  persist();
+  render();
+}
+
+/* Small toast at the bottom of the screen with an Undo button. Lives on <body>,
+   outside #app, so render() doesn't remove it. One at a time. */
+let undoToastTimer = null;
+
+function showUndoToast(message, onUndo) {
+  hideUndoToast();
+  const toast = document.createElement('div');
+  toast.className = 'todo-toast';
+  toast.setAttribute('role', 'status');
+  toast.innerHTML = `<span>${escapeHtml(message)}</span><button class="todo-toast-undo">Undo</button>`;
+  toast.querySelector('button').addEventListener('click', () => { hideUndoToast(); onUndo(); });
+  document.body.appendChild(toast);
+  undoToastTimer = setTimeout(hideUndoToast, 6000);
+}
+
+function hideUndoToast() {
+  clearTimeout(undoToastTimer);
+  document.querySelector('.todo-toast')?.remove();
 }
 
 function onTextChange(colKey, section, id, val) {
