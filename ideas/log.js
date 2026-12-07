@@ -8,6 +8,6 @@ window.IDEAS_LOG = [
     title: "To Do's: undo a delete",
     summary: 'Deleting a to-do (open or done) now shows an Undo button for a few seconds that puts it back exactly where it was, notes and sub-tasks included.',
     ideaId: null,
-    pr: ''
+    pr: 'https://github.com/coppensdc/personal-os/pull/16'
   }
 ];
