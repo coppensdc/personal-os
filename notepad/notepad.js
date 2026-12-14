@@ -235,7 +235,7 @@ function renderSection(sec) {
       ${open ? `
         <div class="notepad-editor" contenteditable="true" data-id="${sec.id}"
           data-placeholder="Write anything…"
-          oninput="onEditorInput(this)" onkeydown="onEditorKeydown(event)" onpointerdown="lastSelectionText=''" onkeyup="updateToolbarState()" onmouseup="updateToolbarState()"
+          oninput="onEditorInput(this)" onpaste="onEditorPaste(event)" onkeydown="onEditorKeydown(event)" onpointerdown="lastSelectionText=''" onkeyup="updateToolbarState()" onmouseup="updateToolbarState()"
           onblur="updateToolbarState()">${sec.html}</div>
       ` : ''}
     </section>
@@ -357,6 +357,73 @@ function insertDate() {
   const label = new Date().toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
   document.execCommand('insertText', false, `${label} — `);
   onEditorInput(editor);
+}
+
+/* ─────────────────────────────────────────────
+   Paste: keep structure, drop foreign styling
+───────────────────────────────────────────── */
+// Rich text pasted from email, Word, Google Docs or a web page carries its own
+// fonts, sizes, colours and backgrounds, which then live in the note forever.
+// Rebuild it from only what the toolbar can make — bold, italic, underline,
+// lists, line breaks — and paste that instead. Plain-text pastes are untouched.
+const PASTE_KEEP = { B: 'b', STRONG: 'b', I: 'i', EM: 'i', U: 'u', UL: 'ul', OL: 'ol', LI: 'li' };
+const PASTE_BLOCK = new Set(['P', 'DIV', 'H1', 'H2', 'H3', 'H4', 'H5', 'H6', 'BLOCKQUOTE', 'PRE',
+  'TR', 'SECTION', 'ARTICLE', 'HEADER', 'FOOTER', 'DT', 'DD', 'FIGURE', 'ADDRESS']);
+const PASTE_DROP = new Set(['SCRIPT', 'STYLE', 'META', 'LINK', 'TITLE', 'HEAD', 'IMG', 'SVG',
+  'VIDEO', 'AUDIO', 'IFRAME', 'OBJECT', 'TEMPLATE', 'BUTTON', 'INPUT', 'SELECT', 'TEXTAREA']);
+
+function cleanPastedHtml(html) {
+  const doc = new DOMParser().parseFromString(html, 'text/html');
+  const out = document.createElement('div');
+  const walk = (node, parent) => {
+    for (const child of node.childNodes) {
+      if (child.nodeType === Node.TEXT_NODE) {
+        const text = child.textContent.replace(/\s+/g, ' ');
+        if (text.trim() || (text && parent.lastChild)) parent.append(text);
+        continue;
+      }
+      if (child.nodeType !== Node.ELEMENT_NODE) continue; // comments, Word's <!--[if]-->
+      const tag = child.tagName.toUpperCase();
+      if (PASTE_DROP.has(tag) || tag.includes(':')) continue; // Word's <o:p> etc.
+      if (tag === 'BR') { parent.append(document.createElement('br')); continue; }
+      const style = (child.getAttribute('style') || '').toLowerCase();
+      let target = parent;
+      const wrap = name => { const el = document.createElement(name); target.append(el); target = el; };
+      if (PASTE_KEEP[tag]) {
+        // Google Docs wraps a whole paste in <b style="font-weight:normal">.
+        const notBold = PASTE_KEEP[tag] === 'b' && /font-weight:\s*(normal|[1-4]00)\b/.test(style);
+        if (!notBold) wrap(PASTE_KEEP[tag]);
+      } else if (PASTE_BLOCK.has(tag)) {
+        // A paragraph inside a list item (Docs does this) is just the item's text.
+        if (parent.tagName !== 'LI') wrap('div');
+        if (/^H\d$/.test(tag)) wrap('b');
+      }
+      // Docs and many sites mark emphasis with inline styles rather than tags.
+      if (target === parent || PASTE_BLOCK.has(tag)) {
+        if (/font-weight:\s*(bold|[6-9]00)\b/.test(style)) wrap('b');
+        if (/font-style:\s*italic/.test(style)) wrap('i');
+        if (/text-decoration[^;]*underline/.test(style)) wrap('u');
+      }
+      walk(child, target);
+      if (tag === 'TD' || tag === 'TH') parent.append(' '); // keep table cells apart
+    }
+  };
+  walk(doc.body, out);
+  // Drop wrappers the walk left empty (e.g. an image-only paragraph).
+  out.querySelectorAll('b, i, u, li, ul, ol, div').forEach(el => {
+    if (!el.textContent.trim() && !el.querySelector('br')) el.remove();
+  });
+  return out.innerHTML;
+}
+
+function onEditorPaste(e) {
+  const html = e.clipboardData?.getData('text/html');
+  if (!html) return; // plain text — the browser's own paste is already clean
+  e.preventDefault();
+  const clean = cleanPastedHtml(html);
+  if (clean) document.execCommand('insertHTML', false, clean);
+  else document.execCommand('insertText', false, e.clipboardData.getData('text/plain') || '');
+  onEditorInput(e.currentTarget);
 }
 
 function onEditorKeydown(e) {
