@@ -46,6 +46,22 @@
   .reveal-on-hover { opacity: 0; transition: opacity var(--transition); }
   .card:hover .reveal-on-hover,
   .row:hover .reveal-on-hover { opacity: 1; }
+  /* Tabbing onto a hidden control shows it, so keyboard users can see what they're on. */
+  .reveal-on-hover:focus-visible { opacity: 1; }
+}
+
+/* ── Keyboard focus ring ──
+   Buttons, links and toggles had the browser's default (blue/black) ring, or none at all
+   on some. One coral ring everywhere instead; :focus-visible keeps it off mouse clicks.
+   Text fields keep their own focus styles (coral underline/border/tint). */
+button:focus-visible,
+a:focus-visible,
+summary:focus-visible,
+select:focus-visible,
+[role="button"]:focus-visible,
+[draggable="true"]:focus-visible {
+  outline: 1.5px solid var(--accent);
+  outline-offset: 2px;
 }
 
 /* ── Status (dot + sentence-case word, no pill) ── */
