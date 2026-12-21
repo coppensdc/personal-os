@@ -8,6 +8,6 @@ window.IDEAS_LOG = [
     title: 'Keyboard focus you can see',
     summary: 'Tabbing through a page now shows a coral ring on the button or link you are on, and hover-only buttons like delete appear when you tab to them instead of staying invisible.',
     ideaId: null,
-    pr: '',
+    pr: 'https://github.com/coppensdc/personal-os/pull/18',
   },
 ];
