@@ -17,11 +17,11 @@
       <div class="os-nav">
         <div class="os-nav-inner">
           <a class="os-nav-brand" href="${base}/index.html">Personal OS</a>
-          <div class="os-nav-links">
+          <nav class="os-nav-links" aria-label="Modules">
             ${items.map(i => `
-              <a class="os-nav-link ${i.key === active ? 'active' : ''}" href="${i.href}">${i.label}</a>
+              <a class="os-nav-link ${i.key === active ? 'active' : ''}" href="${i.href}"${i.key === active ? ' aria-current="page"' : ''}>${i.label}</a>
             `).join('')}
-          </div>
+          </nav>
         </div>
       </div>
     `;
