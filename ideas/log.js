@@ -8,6 +8,6 @@ window.IDEAS_LOG = [
     title: "To Do's: Done shows your 10 most recent",
     summary: "Each block's Done list now shows the 10 most recent items with a \"Show N older\" link for the rest, and dates from an earlier year include the year.",
     ideaId: null,
-    pr: ''
+    pr: 'https://github.com/coppensdc/personal-os/pull/19'
   }
 ];
