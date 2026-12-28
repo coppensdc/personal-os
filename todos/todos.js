@@ -376,9 +376,23 @@ function deleteDoneItem(colKey, id) {
   render();
 }
 
+// "Dec 28" this year, "Dec 28, 2026" once it's from an earlier year.
 function formatDoneDate(iso) {
   if (!iso) return '';
-  return new Date(iso).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+  const d = new Date(iso);
+  const opts = { month: 'short', day: 'numeric' };
+  if (d.getFullYear() !== new Date().getFullYear()) opts.year = 'numeric';
+  return d.toLocaleDateString('en-US', opts);
+}
+
+// Done is an append-only archive, so it only shows the most recent few until you ask
+// for the rest. Which blocks are expanded is per page visit, not saved.
+const DONE_PREVIEW = 10;
+const doneExpanded = new Set();
+
+function showAllDone(colKey) {
+  doneExpanded.add(colKey);
+  render();
 }
 
 function togglePriority(colKey, section, id) {
@@ -1036,8 +1050,11 @@ function renderColumn(colKey) {
         <div class="todo-list" id="list-${colKey}-done">
           ${col.done.length === 0
             ? '<div class="todo-backlog-empty">Nothing done yet</div>'
-            : col.done.map(item => renderDoneRow(colKey, item)).join('')}
+            : (doneExpanded.has(colKey) ? col.done : col.done.slice(0, DONE_PREVIEW)).map(item => renderDoneRow(colKey, item)).join('')}
         </div>
+        ${col.done.length > DONE_PREVIEW && !doneExpanded.has(colKey)
+          ? `<button class="todo-done-more" onclick="showAllDone('${colKey}')">Show ${col.done.length - DONE_PREVIEW} older</button>`
+          : ''}
       </div>
     </section>
   `;
